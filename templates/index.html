@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Split Strategy Calculator</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<h2>Roulette Split Strategy (Dozens + Columns)</h2>
+
+<div class="main-section">
+    <section class="left-section">
+        
+        <!-- VERTICAL CASINO BOARD LAYOUT -->
+        <div class="roulette-wrapper-vert">
+            <div class="zero-cell-vert">
+                <form method="post" action="/"><input type="hidden" name="number" value="0"><button type="submit" class="green">0</button></form>
+            </div>
+            
+            <div class="main-table-vert">
+                <div class="dozen-markers-vert">
+                    <div class="dozen-marker-vert">1st<br>1-12</div>
+                    <div class="dozen-marker-vert">2nd<br>13-24</div>
+                    <div class="dozen-marker-vert">3rd<br>25-36</div>
+                </div>
+
+                <div class="numbers-grid-vert">
+                    {% for r in board %}
+                    <form method="post" action="/"><input type="hidden" name="number" value="{{ r.num }}"><button type="submit" class="{{ r.color }}">{{ r.num }}</button></form>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="col-markers-vert">
+                <div class="col-marker-vert">C1</div>
+                <div class="col-marker-vert">C2</div>
+                <div class="col-marker-vert">C3</div>
+            </div>
+        </div>
+
+        <div class="action-buttons">
+            <form method="post" action="/reset"><input type="submit" value="Reset All" class="action-btn reset-btn"></form>
+            <form method="post" action="/undo"><input type="submit" value="Undo Last" class="action-btn undo-btn"></form>
+        </div>
+
+        <!-- BET AMOUNTS CONFIGURATION -->
+        <div class="settings-card">
+            <h4>⚙️ Bet Amounts</h4>
+            <form action="/update_settings" method="post">
+                <div class="input-group">
+                    <label>Amount per Dozen (₹):</label>
+                    <input type="number" name="dozen_amt" value="{{ dozen_amt }}" required>
+                </div>
+                <div class="input-group">
+                    <label>Amount per Column (₹):</label>
+                    <input type="number" name="col_amt" value="{{ col_amt }}" required>
+                </div>
+                <button type="submit" class="action-btn update-btn" style="width: 100%; margin-top: 8px;">Update & Recalculate</button>
+            </form>
+        </div>
+    </section>
+
+    <!-- RIGHT SECTION (Summary & Table) -->
+    <section class="right-section">
+        {% if calc_history %}
+        {% set latest = calc_history[-1] %}
+        <div class="summary-box">
+            <p><b>Final P/L:</b> ₹{{ latest.total }}</p>
+            <p><b>Highest:</b> ₹{{ latest.highest_total }} | <b>Lowest:</b> ₹{{ latest.lowest_total }}</p>
+            
+            {% if latest.next_bet and latest.next_bet.dozens %}
+            <p><b>Next Bets Expected Cost:</b> ₹{{ (dozen_amt * 2) + (col_amt * 2) }}</p>
+            <ul>
+                <li>Dozens (₹{{ dozen_amt }} ea): {{ latest.next_bet.dozens[0] }} & {{ latest.next_bet.dozens[1] }}</li>
+                <li>Columns (₹{{ col_amt }} ea): {{ latest.next_bet.columns[0] }} & {{ latest.next_bet.columns[1] }}</li>
+            </ul>
+            <p class="context-line reason-{{ latest.result_type }}">
+                {{ latest.reason }} (Mode: {{ latest.next_mode }})
+            </p>
+            {% else %}
+            <p><b>Status:</b> Waiting for first spin...</p>
+            {% endif %}
+
+            <!-- INLINE WARNING MESSAGE (Pulsing box only, no popup) -->
+            {% if latest.warning %}
+            <p class="warning-msg live-warning">
+                {{ latest.warning }}
+            </p>
+            {% endif %}
+        </div>
+
+        <section class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Spin</th>
+                        <th>Result</th>
+                        <th>Active Bets</th>
+                        <th>Spin Cost</th>
+                        <th>Spin P/L</th>
+                        <th>Running Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in calc_history|reverse %}
+                    <tr class="{% if r.warning %}warning-row{% endif %}">
+                        <td><b>{{ r.number }}</b></td>
+                        <td>Doz {{ r.dozen }} | Col {{ r.column }}</td>
+                        <td>
+                            {% if r.bet %}
+                                D:{{ r.bet.dozens }} | C:{{ r.bet.columns }}
+                            {% else %}
+                                Setup Spin
+                            {% endif %}
+                        </td>
+                        <td>{% if r.cost > 0 %}₹{{ r.cost }}{% else %}-{% endif %}</td>
+                        <td class="{{ r.result_type }}">
+                            {% if r.pl > 0 %}+₹{{ r.pl }}{% elif r.pl < 0 %}-₹{{ r.pl|abs }}{% else %}₹0{% endif %}
+                        </td>
+                        <td><b>₹{{ r.total }}</b></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        {% else %}
+        <div class="summary-box empty-state">
+            <p><b>Game Status:</b> Waiting to start...</p>
+            <p class="context-line reason-neutral">Select a number on the left grid to process your first spin!</p>
+        </div>
+        {% endif %}
+    </section>
+</div>
+
+</body>
+</html>
